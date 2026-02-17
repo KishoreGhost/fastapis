@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: devaudit-db
+    environment:
+      POSTGRES_DB: devaudit_pro
+      POSTGRES_USER: devaudit
+      POSTGRES_PASSWORD: devaudit
+    volumes:
+      - devaudit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devaudit -d devaudit_pro"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: devaudit-api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://devaudit:devaudit@db:5432/devaudit_pro
+      FRONTEND_ORIGIN: http://localhost:5173
+      DB_CONNECT_MAX_RETRIES: 30
+      DB_CONNECT_RETRY_DELAY_SECONDS: 2
+      DEMO_USER_EMAIL: demo@devaudit.pro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: devaudit-frontend
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  devaudit_pgdata:
